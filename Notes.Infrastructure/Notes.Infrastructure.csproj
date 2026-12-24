@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="../Notes.Application/Notes.Application.csproj" />
     <ProjectReference Include="..\Notes.Core\Notes.Core.csproj" />
   </ItemGroup>
 

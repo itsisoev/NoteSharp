@@ -11,6 +11,13 @@ public class NoteConfiguration : IEntityTypeConfiguration<Note>
         builder.ToTable("notes");
 
         builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.CreatedAt, x.Id });
+
+        builder.Property<NpgsqlTypes.NpgsqlTsVector>("SearchVector")
+            .HasComputedColumnSql(
+                """to_tsvector('simple', "Title" || ' ' || "Content")""",
+                stored: true);
+        builder.HasIndex("SearchVector").HasMethod("GIN");
 
         builder.Property(x => x.Title)
             .IsRequired()

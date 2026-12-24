@@ -4,40 +4,70 @@
 
 NoteSharp — API для заметок и задач. Идея проекта проста — начать с трёх активных задач и постепенно увеличивать лимит, выполняя запланированное.
 
-- `POST /api/notes` создаёт заметку и возвращает её с идентификатором и временем создания.
-- `PUT /api/notes/{id}` обновляет заголовок и содержимое заметки.
-- `DELETE /api/notes/{id}` безвозвратно удаляет заметку по GUID. При успехе API возвращает `204 No Content`, если заметки нет — `404 Not Found`.
+## Локальный запуск
+
+Понадобятся .NET SDK 11, Docker Compose и инструмент `dotnet ef`. Из корня проекта запустите PostgreSQL и дождитесь готовности базы.
+
+```bash
+docker compose up -d postgres
+docker compose exec postgres pg_isready -U notes_user -d notes_db
+```
+
+Проверьте, что `ConnectionStrings__DefaultConnection` указывает на нужную базу. Для локального контейнера из [docker-compose.yml](docker-compose.yml) подойдёт такая настройка в zsh или bash.
+
+```bash
+export ConnectionStrings__DefaultConnection='Host=127.0.0.1;Port=5432;Database=notes_db;Username=notes_user;Password=notes'
+dotnet build
+dotnet ef database update --project Notes.Infrastructure --startup-project Notes.Api
+dotnet watch --project Notes.Api run
+```
+
+В режиме Development откройте [Swagger UI](http://localhost:5052/swagger) для профиля HTTP.
+
+**Для существующей базы** перед обновлением сделайте резервную копию. Миграция `EnsureNotesSchema` создаёт таблицу, поисковый столбец и индексы, если они отсутствуют. Автоматический откат этой миграции отключён, поскольку часть объектов могла существовать до обновления.
+
+## API заметок
+
+| Метод и путь | Действие | Ответ при успехе |
+| --- | --- | --- |
+| `GET /api/notes` | Получить страницу заметок | 200 |
+| `POST /api/notes` | Создать заметку | 201 |
+| `PUT /api/notes/{id}` | Заменить заголовок и текст | 200 |
+| `DELETE /api/notes/{id}` | Удалить заметку безвозвратно | 200 |
+
+Для POST и PUT отправьте JSON с полями `title` и `content`. Сервер задаёт идентификатор и даты. Если заметки с указанным GUID нет, PUT и DELETE возвращают 404.
+
+```json
+{
+  "title": "План на неделю",
+  "content": "Заказать книги"
+}
+```
+
+### Поиск и пагинация
+
+```http
+GET /api/notes?page=1&pageSize=10&search=книги
+```
+
+Все параметры необязательны. Без параметров API возвращает до десяти самых новых заметок.
+
+| Параметр | По умолчанию | Ограничение |
+| --- | --- | --- |
+| `page` | 1 | От 1 до 1 000 000 |
+| `pageSize` | 10 | От 1 до 100 |
+| `search` | Без фильтра | До 200 символов |
+
+Поиск учитывает все введённые слова в заголовке и тексте без учёта регистра. Например, «книги» найдёт «Книги», но не «книга». PostgreSQL использует конфигурацию `simple`. Для поиска создан GIN-индекс по `SearchVector`.
+
+Заметки отсортированы по `CreatedAt` и затем по `Id` по убыванию. В ответе `data.items` содержит заметки, а `data.hasNextPage` показывает, доступна ли следующая страница. Сервис запрашивает одну дополнительную запись и обходится без подсчёта всех совпадений.
 
 ## Архитектура
 
-Основные файлы проекта для создания, обновления и удаления заметок
-
-```text
-Notes/
-├── Notes.Api/                      # HTTP API
-│   ├── Controllers/
-│   │   └── NotesController.cs      # Создание, обновление и удаление заметок
-│   ├── DTOs/                       # Модели данных для обмена с клиентом
-│   │   └── Notes/
-│   │       ├── CreateNoteDto.cs    # Поля запроса на создание заметки
-│   │       └── UpdateNoteDto.cs    # Поля запроса на обновление заметки
-│   └── Program.cs                  # Настройка и запуск API
-├── Notes.Core/                     # Предметная область
-│   └── Entities/
-│       └── Note.cs                 # Заметка, её идентификатор и даты
-├── Notes.Infrastructure/           # Работа с PostgreSQL
-│   ├── Data/
-│   │   ├── AppDbContext.cs         # Чтение и сохранение данных через EF Core
-│   │   └── Configurations/
-│   │       └── NoteConfiguration.cs
-│   └── Migrations/                 # Изменения схемы базы данных
-├── Notes.slnx                      # Решение .NET
-└── docker-compose.yml              # Запуск PostgreSQL в Docker
-```
-
-**Зачем нужен DTO?** [CreateNoteDto](Notes.Api/DTOs/Notes/CreateNoteDto.cs) определяет, какие данные API принимает от клиента при создании заметки. Контроллер берёт из него только `Title` и `Content`. Даже если клиент передаст `Id` или `CreatedAt`, сервер сам задаст эти значения при создании [Note](Notes.Core/Entities/Note.cs).
-
-Для обновления клиент передаёт новые `Title` и `Content` в [UpdateNoteDto](Notes.Api/DTOs/Notes/UpdateNoteDto.cs). Для удаления достаточно `id` в адресе запроса, поэтому отдельный DTO не нужен.
+- **Notes.Api** принимает HTTP-запросы. [NotesController](Notes.Api/Controllers/NotesController.cs) проверяет параметры через атрибуты ASP.NET Core и формирует `ApiResponse<T>`. [Program.cs](Notes.Api/Program.cs) регистрирует зависимости.
+- **Notes.Application** содержит [DTO](Notes.Application/DTOs/Notes), [INoteService](Notes.Application/Interfaces/INoteService.cs) и [NoteService](Notes.Application/Services/NoteService.cs). Сервис управляет операциями с заметками и пагинацией. Для доступа к данным он использует [IAppDbContext](Notes.Application/Interfaces/IAppDbContext.cs).
+- **Notes.Core** определяет сущность [Note](Notes.Core/Entities/Note.cs).
+- **Notes.Infrastructure** реализует [AppDbContext](Notes.Infrastructure/Data/AppDbContext.cs) через EF Core. Здесь находятся запросы PostgreSQL, [настройки индексов](Notes.Infrastructure/Data/Configurations/NoteConfiguration.cs) и [миграции](Notes.Infrastructure/Migrations).
 
 ## Что дальше
 
