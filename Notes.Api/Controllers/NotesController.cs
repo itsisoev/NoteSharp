@@ -17,6 +17,9 @@ public class NotesController: ControllerBase
     }
 
     [HttpPost]
+    [EndpointSummary("Создать заметку")]
+    [ProducesResponseType<Note>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateNote([FromBody] CreateNoteDto dto)
     {
         var note = new Note
@@ -31,6 +34,10 @@ public class NotesController: ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [EndpointSummary("Обновить заметку")]
+    [ProducesResponseType<Note>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateNote(Guid id, [FromBody] UpdateNoteDto dto)
     {
         var note = await _context.Notes.FindAsync(id);
@@ -48,6 +55,9 @@ public class NotesController: ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [EndpointSummary("Удалить заметку")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteNote(Guid id)
     {
         var note = await _context.Notes.FindAsync(id);
