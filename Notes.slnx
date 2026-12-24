@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Notes.Api/Notes.Api.csproj" />
   <Project Path="Notes.Core/Notes.Core.csproj" />
+  <Project Path="Notes.Infrastructure/Notes.Infrastructure.csproj" />
 </Solution>

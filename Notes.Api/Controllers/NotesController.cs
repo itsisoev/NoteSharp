@@ -1,0 +1,32 @@
+using Microsoft.AspNetCore.Mvc;
+using Notes.Api.DTOs.Notes;
+using Notes.Core.Entities;
+using Notes.Infrastructure.Data;
+
+namespace Notes.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class NotesController: ControllerBase
+{
+    private readonly AppDbContext _context;
+
+    public NotesController(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CreateNote([FromBody] CreateNoteDto dto)
+    {
+        var note = new Note
+        {
+            Title = dto.Title,
+            Content = dto.Content
+        };
+        _context.Notes.Add(note);
+        await _context.SaveChangesAsync();
+
+        return StatusCode(201, note);
+    }
+}
