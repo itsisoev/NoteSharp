@@ -4,33 +4,40 @@
 
 NoteSharp — API для заметок и задач. Идея проекта проста — начать с трёх активных задач и постепенно увеличивать лимит, выполняя запланированное.
 
-Сейчас работает `POST /api/notes`. Метод сохраняет заметку в PostgreSQL и возвращает её с идентификатором и временем создания.
+- `POST /api/notes` создаёт заметку и возвращает её с идентификатором и временем создания.
+- `PUT /api/notes/{id}` обновляет заголовок и содержимое заметки.
+- `DELETE /api/notes/{id}` безвозвратно удаляет заметку по GUID. При успехе API возвращает `204 No Content`, если заметки нет — `404 Not Found`.
 
 ## Архитектура
 
-Часть проекта, которая отвечает за создание заметок
+Основные файлы проекта для создания, обновления и удаления заметок
 
 ```text
-NoteSharp/
+Notes/
 ├── Notes.Api/                      # HTTP API
 │   ├── Controllers/
-│   │   └── NotesController.cs      # Обработка запросов к /api/notes
+│   │   └── NotesController.cs      # Создание, обновление и удаление заметок
 │   ├── DTOs/                       # Модели данных для обмена с клиентом
 │   │   └── Notes/
-│   │       └── CreateNoteDto.cs    # Поля запроса на создание заметки
+│   │       ├── CreateNoteDto.cs    # Поля запроса на создание заметки
+│   │       └── UpdateNoteDto.cs    # Поля запроса на обновление заметки
 │   └── Program.cs                  # Настройка и запуск API
 ├── Notes.Core/                     # Предметная область
 │   └── Entities/
 │       └── Note.cs                 # Заметка, её идентификатор и даты
-└── Notes.Infrastructure/           # Работа с PostgreSQL
-    ├── Data/
-    │   ├── AppDbContext.cs         # Чтение и сохранение данных через EF Core
-    │   └── Configurations/
-    │       └── NoteConfiguration.cs
-    └── Migrations/                 # Изменения схемы базы данных
+├── Notes.Infrastructure/           # Работа с PostgreSQL
+│   ├── Data/
+│   │   ├── AppDbContext.cs         # Чтение и сохранение данных через EF Core
+│   │   └── Configurations/
+│   │       └── NoteConfiguration.cs
+│   └── Migrations/                 # Изменения схемы базы данных
+├── Notes.slnx                      # Решение .NET
+└── docker-compose.yml              # Запуск PostgreSQL в Docker
 ```
 
 **Зачем нужен DTO?** [CreateNoteDto](Notes.Api/DTOs/Notes/CreateNoteDto.cs) определяет, какие данные API принимает от клиента при создании заметки. Контроллер берёт из него только `Title` и `Content`. Даже если клиент передаст `Id` или `CreatedAt`, сервер сам задаст эти значения при создании [Note](Notes.Core/Entities/Note.cs).
+
+Для обновления клиент передаёт новые `Title` и `Content` в [UpdateNoteDto](Notes.Api/DTOs/Notes/UpdateNoteDto.cs). Для удаления достаточно `id` в адресе запроса, поэтому отдельный DTO не нужен.
 
 ## Что дальше
 

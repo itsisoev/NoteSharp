@@ -46,4 +46,19 @@ public class NotesController: ControllerBase
         await _context.SaveChangesAsync();
         return Ok(note);
     }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteNote(Guid id)
+    {
+        var note = await _context.Notes.FindAsync(id);
+        if(note == null)
+        {
+            return NotFound();
+        }
+
+        _context.Notes.Remove(note);
+        await _context.SaveChangesAsync();
+
+        return NoContent();
+    }
 }
