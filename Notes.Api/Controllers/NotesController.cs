@@ -29,4 +29,21 @@ public class NotesController: ControllerBase
 
         return StatusCode(201, note);
     }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateNote(Guid id, [FromBody] UpdateNoteDto dto)
+    {
+        var note = await _context.Notes.FindAsync(id);
+        if(note == null)
+        {
+            return NotFound();
+        }
+
+        note.Title = dto.Title;
+        note.Content = dto.Content;
+        note.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return Ok(note);
+    }
 }
