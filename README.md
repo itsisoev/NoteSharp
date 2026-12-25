@@ -1,8 +1,18 @@
 # NoteSharp
 
-**ASP.NET Core 11** · **Entity Framework Core 10** · **PostgreSQL 17** · **Redis 7**
+NoteSharp — HTTP API для заметок. Можно создавать, редактировать и удалять заметки, искать по заголовку и тексту и получать результаты постранично. Задачи и уровни пока [в планах](#что-дальше).
 
-NoteSharp — API для заметок и задач. Идея проекта проста — начать с трёх активных задач и постепенно увеличивать лимит, выполняя запланированное.
+## Технологии
+
+| Технология | Для чего используется |
+| --- | --- |
+| <img src="https://skillicons.dev/icons?i=cs" width="36" height="36" align="center" alt=""> **C#** | Язык проекта |
+| <img src="https://skillicons.dev/icons?i=dotnet" width="36" height="36" align="center" alt=""> **.NET 11 и ASP.NET Core 11** | HTTP API на контроллерах и кэширование ответов через Output Caching |
+| <img src="docs/icons/ef.svg" width="36" height="36" align="center" alt=""> **Entity Framework Core 10 и Npgsql 10** | Запросы к PostgreSQL и миграции схемы |
+| <img src="https://skillicons.dev/icons?i=postgres" width="36" height="36" align="center" alt=""> **PostgreSQL 17** | Хранение заметок и полнотекстовый поиск с GIN-индексом |
+| <img src="https://skillicons.dev/icons?i=redis" width="36" height="36" align="center" alt=""> **Redis 7 и StackExchange.Redis** | Кэш страниц заметок и сброс по тегу |
+| <img src="https://skillicons.dev/icons?i=docker" width="36" height="36" align="center" alt=""> **Docker Compose** | Локальный запуск PostgreSQL и Redis |
+| <img src="docs/icons/swagger.svg" width="36" height="36" align="center" alt=""> **Swagger UI (Swashbuckle)** | Просмотр и проверка запросов в браузере |
 
 ## Локальный запуск
 
@@ -20,18 +30,26 @@ docker compose exec postgres pg_isready -U notes_user -d notes_db
 export ConnectionStrings__DefaultConnection='Host=127.0.0.1;Port=5432;Database=notes_db;Username=notes_user;Password=notes'
 dotnet build
 dotnet ef database update --project Notes.Infrastructure --startup-project Notes.Api
-dotnet watch --project Notes.Api run
+dotnet run --project Notes.Api --launch-profile http
 ```
 
-В режиме Development откройте [Swagger UI](http://localhost:5052/swagger) для профиля HTTP.
+Профиль `http` запускает API в режиме Development на порту 5052. В этом режиме доступны [Swagger UI](http://localhost:5052/swagger) и [спецификация OpenAPI](http://localhost:5052/openapi/v1.json).
+
+Во втором терминале проверьте, что API возвращает список заметок.
+
+```bash
+curl -i 'http://localhost:5052/api/notes?page=1&pageSize=10'
+```
 
 **Для существующей базы** перед обновлением сделайте резервную копию. Миграция `EnsureNotesSchema` создаёт таблицу, поисковый столбец и индексы, если они отсутствуют. Автоматический откат этой миграции отключён, поскольку часть объектов могла существовать до обновления.
 
 ## Кэш Redis
 
-В режиме Development API подключается к Redis на `127.0.0.1:6379`. Команда `redis-cli ping` должна вернуть `PONG`. Для другого адреса задайте `ConnectionStrings__Redis`. Используйте отдельную базу Redis для каждого окружения. Без строки подключения API кэширует ответы в памяти процесса.
+В режиме Development API подключается к Redis на `127.0.0.1:6379`. Команда `redis-cli ping` должна вернуть `PONG`. Для другого адреса задайте `ConnectionStrings__Redis`. В [Program.cs](Notes.Api/Program.cs) Redis зарегистрирован безусловно. Автоматического переключения на кэш в памяти нет.
 
-API кэширует успешные ответы `GET /api/notes` на 30 секунд отдельно для каждой комбинации `page`, `pageSize` и `search`. При повторном запросе из кэша в ответе появляется заголовок `Age`. После создания, изменения или удаления заметки API сбрасывает все страницы. Если сброс не удался, старый ответ может оставаться доступным до истечения срока кэширования.
+API кэширует успешные ответы `GET /api/notes` **на один час** (3600 секунд). У разных комбинаций `page`, `pageSize` и `search` отдельные записи. Повторите запрос выше и проверьте заголовок `Age` в ответе из кэша.
+
+После сохранения изменений в PostgreSQL контроллер вызывает [CacheInvalidator](Notes.Api/Common/Caching/CacheInvalidator.cs), чтобы сбросить все страницы по тегу `notes`. Если при сбросе возникнет исключение, запрос может завершиться ошибкой, хотя изменения уже сохранены. Перед повторным созданием заметки проверьте, появилась ли она в базе.
 
 ## API заметок
 
@@ -50,6 +68,23 @@ API кэширует успешные ответы `GET /api/notes` на 30 се
   "content": "Заказать книги"
 }
 ```
+
+При `PUT` передавайте оба поля. Если пропустить одно из них, его значение заменится пустой строкой.
+
+### Формат ответа
+
+Пример ответа `GET /api/notes`, когда заметок ещё нет.
+
+```json
+{
+  "data": { "items": [], "page": 1, "pageSize": 10, "hasNextPage": false },
+  "statusCode": 200,
+  "code": "NOTES_RETRIEVED",
+  "message": "SUCCESS"
+}
+```
+
+При успешных POST и PUT в `data` приходит заметка с полями `id`, `title`, `content`, `createdAt` и `updatedAt`. После удаления `data` равно `null`. Если параметры страницы выходят за допустимые границы, API возвращает HTTP 400 с описанием ошибок в `ValidationProblemDetails`.
 
 ### Поиск и пагинация
 
