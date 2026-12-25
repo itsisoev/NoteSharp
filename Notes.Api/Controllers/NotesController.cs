@@ -5,15 +5,16 @@ using Notes.Application.Interfaces;
 using Notes.Api.Common.Enums;
 using Notes.Api.Common.Responses;
 using Microsoft.AspNetCore.OutputCaching;
+using Notes.Api.Common.Caching;
 
 namespace Notes.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class NotesController(INoteService service, IOutputCacheStore cacheStore) : ControllerBase
+public class NotesController(INoteService service, ICacheInvalidator cacheInvalidator) : ControllerBase
 {
     [HttpGet]
-    [OutputCache(Duration = 3600, Tags = new[] { "notes" })]
+    [OutputCache(Duration = 3600, Tags = new[] { CacheTags.Notes })]
     [EndpointSummary("Получить страницу заметок с поиском по словам")]
     [ProducesResponseType<ApiResponse<NotesPage>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -41,7 +42,7 @@ public class NotesController(INoteService service, IOutputCacheStore cacheStore)
     {
         var note = await service.CreateAsync(dto, cancellationToken);
 
-        await InvalidateCacheAsync();
+        await cacheInvalidator.InvalidateAsync(CacheTags.Notes);
 
         var response = new ApiResponse<NoteItem>
         {
@@ -74,7 +75,7 @@ public class NotesController(INoteService service, IOutputCacheStore cacheStore)
             });
         }
          
-        await InvalidateCacheAsync();
+        await cacheInvalidator.InvalidateAsync(CacheTags.Notes);
 
         return Ok(new ApiResponse<NoteItem>
         {
@@ -102,7 +103,7 @@ public class NotesController(INoteService service, IOutputCacheStore cacheStore)
             });
         }
 
-        await InvalidateCacheAsync();
+        await cacheInvalidator.InvalidateAsync(CacheTags.Notes);
 
         return Ok(new ApiResponse<object>
         {
@@ -111,13 +112,5 @@ public class NotesController(INoteService service, IOutputCacheStore cacheStore)
             Code = ResponseCode.NoteDeleted,
             Message = ResponseMessage.Deleted
         });
-    }
-
-    private async Task InvalidateCacheAsync()
-    {
-        await cacheStore.EvictByTagAsync(
-            "notes",
-            CancellationToken.None
-        );
     }
 }

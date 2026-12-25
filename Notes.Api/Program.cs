@@ -4,6 +4,7 @@ using Notes.Application.Services;
 using Notes.Infrastructure.Data;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Notes.Api.Common.Caching;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,6 +33,7 @@ builder.Services.AddStackExchangeRedisOutputCache(options =>
 
 builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 builder.Services.AddScoped<INoteService, NoteService>();
+builder.Services.AddScoped<ICacheInvalidator, CacheInvalidator>();
 
 var app = builder.Build();
 
