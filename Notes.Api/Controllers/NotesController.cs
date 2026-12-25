@@ -4,14 +4,16 @@ using Notes.Application.DTOs.Notes;
 using Notes.Application.Interfaces;
 using Notes.Api.Common.Enums;
 using Notes.Api.Common.Responses;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace Notes.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class NotesController(INoteService service) : ControllerBase
+public class NotesController(INoteService service, IOutputCacheStore cacheStore) : ControllerBase
 {
     [HttpGet]
+    [OutputCache(Duration = 3600, Tags = new[] { "notes" })]
     [EndpointSummary("Получить страницу заметок с поиском по словам")]
     [ProducesResponseType<ApiResponse<NotesPage>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -22,7 +24,6 @@ public class NotesController(INoteService service) : ControllerBase
         [FromQuery, MaxLength(200)] string? search = null)
     {
         var result = await service.GetNotesAsync(page, pageSize, search, cancellationToken);
-
         return Ok(new ApiResponse<NotesPage>
         {
             Data = result,
@@ -39,6 +40,8 @@ public class NotesController(INoteService service) : ControllerBase
     public async Task<IActionResult> CreateNote([FromBody] CreateNoteDto dto, CancellationToken cancellationToken)
     {
         var note = await service.CreateAsync(dto, cancellationToken);
+
+        await InvalidateCacheAsync();
 
         var response = new ApiResponse<NoteItem>
         {
@@ -70,6 +73,8 @@ public class NotesController(INoteService service) : ControllerBase
                 Message = ResponseMessage.NotFound
             });
         }
+         
+        await InvalidateCacheAsync();
 
         return Ok(new ApiResponse<NoteItem>
         {
@@ -97,6 +102,8 @@ public class NotesController(INoteService service) : ControllerBase
             });
         }
 
+        await InvalidateCacheAsync();
+
         return Ok(new ApiResponse<object>
         {
             Data = null,
@@ -104,5 +111,13 @@ public class NotesController(INoteService service) : ControllerBase
             Code = ResponseCode.NoteDeleted,
             Message = ResponseMessage.Deleted
         });
+    }
+
+    private async Task InvalidateCacheAsync()
+    {
+        await cacheStore.EvictByTagAsync(
+            "notes",
+            CancellationToken.None
+        );
     }
 }

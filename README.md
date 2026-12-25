@@ -1,15 +1,16 @@
 # NoteSharp
 
-**ASP.NET Core 11** · **Entity Framework Core 10** · **PostgreSQL 17**
+**ASP.NET Core 11** · **Entity Framework Core 10** · **PostgreSQL 17** · **Redis 7**
 
 NoteSharp — API для заметок и задач. Идея проекта проста — начать с трёх активных задач и постепенно увеличивать лимит, выполняя запланированное.
 
 ## Локальный запуск
 
-Понадобятся .NET SDK 11, Docker Compose и инструмент `dotnet ef`. Из корня проекта запустите PostgreSQL и дождитесь готовности базы.
+Понадобятся .NET SDK 11, Docker Compose и инструмент `dotnet ef`. Из корня проекта запустите PostgreSQL и Redis.
 
 ```bash
-docker compose up -d postgres
+docker compose up -d --wait postgres redis
+docker compose exec redis redis-cli ping
 docker compose exec postgres pg_isready -U notes_user -d notes_db
 ```
 
@@ -25,6 +26,12 @@ dotnet watch --project Notes.Api run
 В режиме Development откройте [Swagger UI](http://localhost:5052/swagger) для профиля HTTP.
 
 **Для существующей базы** перед обновлением сделайте резервную копию. Миграция `EnsureNotesSchema` создаёт таблицу, поисковый столбец и индексы, если они отсутствуют. Автоматический откат этой миграции отключён, поскольку часть объектов могла существовать до обновления.
+
+## Кэш Redis
+
+В режиме Development API подключается к Redis на `127.0.0.1:6379`. Команда `redis-cli ping` должна вернуть `PONG`. Для другого адреса задайте `ConnectionStrings__Redis`. Используйте отдельную базу Redis для каждого окружения. Без строки подключения API кэширует ответы в памяти процесса.
+
+API кэширует успешные ответы `GET /api/notes` на 30 секунд отдельно для каждой комбинации `page`, `pageSize` и `search`. При повторном запросе из кэша в ответе появляется заголовок `Age`. После создания, изменения или удаления заметки API сбрасывает все страницы. Если сброс не удался, старый ответ может оставаться доступным до истечения срока кэширования.
 
 ## API заметок
 

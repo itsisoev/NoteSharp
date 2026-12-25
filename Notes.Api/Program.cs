@@ -23,6 +23,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddOutputCache();
+builder.Services.AddStackExchangeRedisOutputCache(options =>
+{
+   options.Configuration = builder.Configuration.GetConnectionString("Redis");
+   options.InstanceName = "NoteSharp:"; 
+});
 
 builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 builder.Services.AddScoped<INoteService, NoteService>();
@@ -43,7 +49,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseAuthorization();
-
+app.UseOutputCache();
 app.MapControllers();
 
 app.Run();
