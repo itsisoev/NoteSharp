@@ -6,13 +6,13 @@ NoteSharp — HTTP API для заметок. Можно создавать, р�
 
 | Технология | Для чего используется |
 | --- | --- |
-| <img src="https://skillicons.dev/icons?i=cs" width="36" height="36" align="center" alt=""> **C#** | Язык проекта |
-| <img src="https://skillicons.dev/icons?i=dotnet" width="36" height="36" align="center" alt=""> **.NET 11 и ASP.NET Core 11** | HTTP API на контроллерах и кэширование ответов через Output Caching |
-| <img src="docs/icons/ef.svg" width="36" height="36" align="center" alt=""> **Entity Framework Core 10 и Npgsql 10** | Запросы к PostgreSQL и миграции схемы |
-| <img src="https://skillicons.dev/icons?i=postgres" width="36" height="36" align="center" alt=""> **PostgreSQL 17** | Хранение заметок и полнотекстовый поиск с GIN-индексом |
-| <img src="https://skillicons.dev/icons?i=redis" width="36" height="36" align="center" alt=""> **Redis 7 и StackExchange.Redis** | Кэш страниц заметок и сброс по тегу |
-| <img src="https://skillicons.dev/icons?i=docker" width="36" height="36" align="center" alt=""> **Docker Compose** | Локальный запуск PostgreSQL и Redis |
-| <img src="docs/icons/swagger.svg" width="36" height="36" align="center" alt=""> **Swagger UI (Swashbuckle)** | Просмотр и проверка запросов в браузере |
+| **C#** | Язык проекта |
+| **.NET 11 и ASP.NET Core 11** | HTTP API на контроллерах и кэширование ответов через Output Caching |
+| **Entity Framework Core 10 и Npgsql 10** | Запросы к PostgreSQL и миграции схемы |
+| **PostgreSQL 17** | Хранение заметок и полнотекстовый поиск с GIN-индексом |
+| **Redis 7 и StackExchange.Redis** | Кэш страниц заметок и сброс по тегу |
+| **Docker Compose** | Локальный запуск PostgreSQL и Redis |
+| **Swagger UI (Swashbuckle)** | Просмотр и проверка запросов в браузере |
 
 ## Локальный запуск
 
